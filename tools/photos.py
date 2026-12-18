@@ -1,35 +1,35 @@
 # -*- coding: utf-8 -*-
-"""Fetch the remaining Pexels stock photos for the JJ Auto Solutions site."""
-import io, pathlib, re, time, urllib.request, urllib.parse
+"""Fetch clean free-licence stock photos for the JJ Auto Solutions site."""
+import io, json, pathlib, re, time, urllib.request, urllib.parse
 from PIL import Image, ImageStat
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 IMG = ROOT / "assets" / "img"
-UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
-      "Accept-Language": "en-US,en;q=0.9"}
+UA = {"User-Agent": "JJAytoSolutionsSiteBot/1.0 (static business site; contact jjautosolutions2020@gmail.com)"}
 
 def fetch(url, timeout=35):
     req = urllib.request.Request(url, headers=UA)
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return r.read()
 
-def bing_urls(query):
-    q = urllib.parse.quote(query)
-    urls = []
-    for endpoint in (
-        f"https://www.bing.com/images/async?q={q}&first=0&count=35&mkt=en-US&adlt=off",
-        f"https://www.bing.com/images/search?q={q}&form=HDRSC2&first=1",
-    ):
-        try:
-            html = fetch(endpoint, 25).decode("utf-8", "ignore")
-        except Exception as e:
-            print("bing err", e); time.sleep(1); continue
-        for m in re.finditer(r'murl(?:&quot;|\\"|")\s*:\s*(?:&quot;|\\"|")(https?:[^"&]+)', html):
-            u = m.group(1).replace("\\/", "/").replace("&amp;", "&")
-            if any(d in u for d in ("images.pexels.com", "images.unsplash.com", "plus.unsplash.com")) and u not in urls:
-                urls.append(u)
-        if urls: break
-    return urls
+def commons_urls(query):
+    params = urllib.parse.urlencode({
+        "action": "query", "generator": "search",
+        "gsrsearch": "filetype:bitmap " + query, "gsrnamespace": "6", "gsrlimit": "12",
+        "prop": "imageinfo", "iiprop": "url|mime", "iiurlwidth": "1400", "format": "json",
+    })
+    try:
+        data = json.loads(fetch("https://commons.wikimedia.org/w/api.php?" + params, 30).decode("utf-8", "ignore"))
+    except Exception as e:
+        print("commons err", e); return []
+    pages = (data.get("query") or {}).get("pages") or {}
+    out = []
+    for page in pages.values():
+        info = (page.get("imageinfo") or [{}])[0]
+        u = info.get("thumburl") or info.get("url")
+        if u and u.lower().split("?")[0].endswith((".jpg", ".jpeg", ".png")):
+            out.append(u)
+    return out
 
 def crop_ratio(im, ratio, focus=(0.5, 0.5)):
     w, h = im.size; cur = w / h
@@ -65,22 +65,21 @@ def save(im_cropped, name):
 
 ROLES = [
  ("hero", 1.0, (0.42, 0.5), ["auto repair garage", "car repair shop", "mechanic garage"]),
- ("band", 1.0, (0.45, 0.5), ["classic car garage", "red classic car", "classic car mechanic"]),
+ ("band", 1.0, (0.45, 0.5), ["classic car workshop", "auto repair shop interior", "vintage car garage"]),
  ("engine", 4/3, (0.5, 0.5), ["car engine repair", "mechanic engine", "car engine"]),
- ("brakes", 4/3, (0.5, 0.5), ["brake repair", "brake disc", "car brakes"]),
- ("welding", 4/3, (0.45, 0.5), ["welding sparks", "welder", "welding workshop"]),
- ("oil", 4/3, (0.5, 0.5), ["car oil", "oil change", "motor oil"]),
- ("paint", 4/5, (0.5, 0.45), ["car painting", "spray paint car", "car paint booth"]),
+ ("brakes", 4/3, (0.5, 0.5), ["brake disc caliper", "brake repair", "car brakes"]),
+ ("welding", 4/3, (0.45, 0.5), ["welding sparks", "arc welding workshop", "welder metal"]),
+ ("oil", 4/3, (0.5, 0.5), ["oil change car", "motor oil engine", "engine oil"]),
+ ("paint", 4/5, (0.5, 0.45), ["car painting spray", "auto body paint", "car paint booth"]),
  ("polish", 4/3, (0.55, 0.45), ["car polishing", "car detailing", "buffing car"]),
- ("scanner", 4/3, (0.55, 0.5), ["car diagnostic", "car scanner", "obd scanner"]),
- ("shop", 4/3, (0.55, 0.5), ["auto repair shop", "mechanic garage", "car workshop"]),
+ ("scanner", 4/3, (0.55, 0.5), ["car diagnostic", "obd scanner car", "diagnostic tool car"]),
+ ("shop", 4/3, (0.55, 0.5), ["auto repair shop interior", "mechanic garage", "car workshop"]),
  ("stand", 4/3, (0.55, 0.5), ["car engine repair", "mechanic engine", "engine repair"]),
- ("fluid", 4/3, (0.5, 0.5), ["car coolant", "antifreeze car", "radiator car"]),
- ("under", 4/5, (0.5, 0.5), ["mechanic car lift", "mechanic under car", "car service lift"]),
+ ("fluid", 4/3, (0.5, 0.5), ["car coolant radiator", "antifreeze car", "radiator car"]),
+ ("under", 4/5, (0.5, 0.5), ["car on lift mechanic", "auto repair lift", "mechanic under car"]),
  ("brakepad", 4/3, (0.5, 0.5), ["brake rotor", "brake disc", "brake pads"]),
  ("bw", 4/3, (0.45, 0.45), ["car mechanic", "mechanic engine", "engine repair"]),
 ]
-FALLBACK = ["car repair", "auto mechanic", "car service", "mechanic"]
 
 def main():
     IMG.mkdir(parents=True, exist_ok=True)
@@ -94,18 +93,11 @@ def main():
             print("ok", name); continue
         pool = []
         for q in queries:
-            found = bing_urls(q)
+            found = commons_urls(q)
             print("query", name, q, "->", len(found))
             pool += found
             if len(pool) >= 6: break
-            time.sleep(1)
-        if len(pool) < 3:
-            for q in FALLBACK:
-                found = bing_urls(q)
-                print("fallback", name, q, "->", len(found))
-                pool += found
-                if len(pool) >= 8: break
-                time.sleep(1)
+            time.sleep(0.3)
         saved = False
         for url in pool:
             if url in used: continue
@@ -123,7 +115,7 @@ def main():
                 print("skip", name, url, e)
         if not saved:
             print("FAILED", name, "pool", len(pool))
-        time.sleep(1)
+        time.sleep(0.3)
 
 if __name__ == "__main__":
     main()
