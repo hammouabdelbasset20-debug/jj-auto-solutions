@@ -43,17 +43,30 @@ jobs:
           python3 tools/site_pages2.py
           python3 tools/make_assets.py
           rm -rf build_css
-      - name: Fill in missing photos
+      - name: Fill in missing photos and reuse clean garage shots
         run: |
           python3 tools/photos.py
+          cp assets/img/hero-480.webp assets/img/band-480.webp
+          cp assets/img/hero-960.webp assets/img/band-960.webp
+          cp assets/img/hero-1440.webp assets/img/band-1440.webp
+          cp assets/img/engine-480.webp assets/img/fluid-480.webp
+          cp assets/img/engine-960.webp assets/img/fluid-960.webp
       - name: Patch stock photo notes
         run: |
           python3 - <<'PY'
           import pathlib
+          reps = [
+            ("Stock photos: Pexels (Pexels License).", "Stock photos: Pexels and Wikimedia Commons (free licences)."),
+            ("Stock photo of a classic red car with its hood open in a workshop", "Stock photo of a repair garage with cars on lifts"),
+            ("Stock photo of a classic car in a workshop", "Stock photo of a repair garage with cars on lifts"),
+            ("Stock photo of a gloved hand pouring oil into a car engine.", "Stock photo of an engine oil cap close-up."),
+            ("Stock photo of fluid being poured into a reservoir under a car hood.", "Stock photo of hands working on a car engine bay."),
+            ("Stock photo of a mechanic working under a raised vehicle with a tall red tank.", "Stock photo of a car raised on a lift, seen from below."),
+            ("Every photo on this page is a stock illustration from Pexels, not a photo of the shop or its work.", "Every photo on this page is a stock illustration (Pexels and Wikimedia Commons), not a photo of the shop or its work."),
+          ]
           for p in pathlib.Path('.').glob('*.html'):
               t = p.read_text(encoding='utf-8')
-              t = t.replace("Stock photos: Pexels (Pexels License).", "Stock photos: Pexels and Wikimedia Commons (free licences).")
-              t = t.replace("Stock photo of a classic red car with its hood open in a workshop", "Stock photo of a classic car in a workshop")
+              for a, b in reps: t = t.replace(a, b)
               p.write_text(t, encoding='utf-8')
           PY
       - name: Write README
