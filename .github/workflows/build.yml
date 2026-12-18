@@ -43,6 +43,10 @@ jobs:
           python3 tools/site_pages2.py
           python3 tools/make_assets.py
           rm -rf build_css
+      - name: Fill in missing photos
+        run: |
+          rm -f assets/img/band-*.webp
+          python3 tools/photos.py
       - name: Write README
         run: |
           cat > README.md <<'MD'
@@ -83,6 +87,7 @@ jobs:
           MD
       - name: Commit generated files
         run: |
+          rm -rf tools/__pycache__
           git config user.name "pally-bot"
           git config user.email "pally-bot@users.noreply.github.com"
           git add -A
