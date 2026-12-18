@@ -26,8 +26,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Install Pillow
-        run: python3 -m pip install --quiet pillow
+      - name: Install Pillow and BeautifulSoup
+        run: python3 -m pip install --quiet pillow beautifulsoup4 soupsieve
       - name: Fetch base styles and script from the Yummm build
         run: |
           mkdir -p build_css
@@ -35,40 +35,16 @@ jobs:
             curl -fsSL "https://raw.githubusercontent.com/hammouabdelbasset20-debug/yummm-donut/main/assets/$f.css" -o "build_css/$f.css"
           done
           curl -fsSL "https://raw.githubusercontent.com/hammouabdelbasset20-debug/yummm-donut/main/assets/site.js" -o build_css/site.js
-      - name: Build styles, pages and brand files
+      - name: Build pages, minified styles and slim photos
         run: |
           python3 tools/theme.py build_css assets
           python3 tools/site_build.py
           python3 tools/site_pages1.py
           python3 tools/site_pages2.py
-          python3 tools/make_assets.py
+          python3 tools/prune_css.py
+          python3 tools/squash.py
+          python3 tools/optimize_images.py
           rm -rf build_css
-      - name: Fill in missing photos and reuse clean garage shots
-        run: |
-          python3 tools/photos.py
-          cp assets/img/hero-480.webp assets/img/band-480.webp
-          cp assets/img/hero-960.webp assets/img/band-960.webp
-          cp assets/img/hero-1440.webp assets/img/band-1440.webp
-          cp assets/img/engine-480.webp assets/img/fluid-480.webp
-          cp assets/img/engine-960.webp assets/img/fluid-960.webp
-      - name: Patch stock photo notes
-        run: |
-          python3 - <<'PY'
-          import pathlib
-          reps = [
-            ("Stock photos: Pexels (Pexels License).", "Stock photos: Pexels and Wikimedia Commons (free licences)."),
-            ("Stock photo of a classic red car with its hood open in a workshop", "Stock photo of a repair garage with cars on lifts"),
-            ("Stock photo of a classic car in a workshop", "Stock photo of a repair garage with cars on lifts"),
-            ("Stock photo of a gloved hand pouring oil into a car engine.", "Stock photo of an engine oil cap close-up."),
-            ("Stock photo of fluid being poured into a reservoir under a car hood.", "Stock photo of hands working on a car engine bay."),
-            ("Stock photo of a mechanic working under a raised vehicle with a tall red tank.", "Stock photo of a car raised on a lift, seen from below."),
-            ("Every photo on this page is a stock illustration from Pexels, not a photo of the shop or its work.", "Every photo on this page is a stock illustration (Pexels and Wikimedia Commons), not a photo of the shop or its work."),
-          ]
-          for p in pathlib.Path('.').glob('*.html'):
-              t = p.read_text(encoding='utf-8')
-              for a, b in reps: t = t.replace(a, b)
-              p.write_text(t, encoding='utf-8')
-          PY
       - name: Write README
         run: |
           cat > README.md <<'MD'
@@ -81,39 +57,28 @@ jobs:
           - index.html - home: round photo hero with 3D gear stage and seal, stats band, service cards, how it works, review quote band, dark facts band, reviews, visit us.
           - services.html - 7 service groups and 26 services with sources, search and filter chips, open-items table, FAQ, Service/FAQ JSON-LD.
           - repairs.html - jobs named in Google reviews and Nextdoor, neighbour requests, quote steps.
-          - gallery.html - 14 stock photos in white round frames, 3D gear scene, ticker, ImageGallery JSON-LD.
+          - gallery.html - 10 stock photos in white round frames, 3D gear scene, ticker, ImageGallery JSON-LD.
           - about.html - shop facts from Google Maps and Nextdoor, open items.
           - contact.html - phone, email, address, hours with live open/closed in America/New_York time, map link, accessibility, FAQ.
 
           ## Files
-          - CSS stack in every page: assets/site.css, 3d.css, theme.css, vivid.css, auto.css - about 139 KB raw total (budget 150 KB).
-          - assets/site.js - about 15 KB raw (budget 16 KB). No external fonts, libraries, CDNs or trackers.
-          - Photos in assets/img/, WebP, 480/960 (hero and band also 1440), each under 120 KB.
-          - assets/logo.svg and logo-mark.svg (hand-drawn gear and JJ monogram), favicons, apple-touch-icon, og.jpg 1200x630.
+          - One stylesheet in every page head: assets/app.min.css (69.6 KB raw, 16.5 KB gzip), built by tools/squash.py from the pruned stylesheet. No old split stylesheets are linked.
+          - assets/site.js - 9.8 KB raw, deferred. No external fonts, libraries, CDNs or trackers.
+          - Photos in assets/img/, WebP at quality 62/64: 480/960 (hero also 1440, service thumbnails also 320); only the photos the pages use. Lazy loaded below the fold; hero preloaded with fetchpriority high.
+          - assets/logo.svg and logo-mark.svg, favicons, apple-touch-icon, og.jpg 1200x630.
           - robots.txt, sitemap.xml, .nojekyll.
 
           ## Theme
           Light paper #F6F5F1, alt #ECEBE5, white cards and round frames, ink #16191D (16.2:1), muted #495057 (7.5:1), safety orange #C2410C (4.8:1 on paper, 5.2:1 on white), hi-vis amber #E8A400, steel blue #235FA8. Black bands #0F1216 on header, review band, facts band, closing and footer. All text pairs 4.5:1 or more.
 
-          ## Facts (checked 18 December 2026)
-          - Google Maps listing (place id ChIJezNUeteDVogRH8jE8b6sThQ): JJ Auto Solutions, car repair and maintenance service, 2950 Old Nation Rd, Fort Mill, SC 29715, 4.9 from 44 reviews, Mon-Thu 9 AM-8 PM, Fri-Sat 9 AM-8:30 PM, Sunday closed, holiday note for Christmas Eve. Also listed as air conditioning repair service, auto bodywork mechanic, hydraulic repair service, trailer repair shop. Services: oil change; wheelchair accessible entrance and parking lot; credit cards, debit cards, NFC mobile payments.
-          - Nextdoor public listing (dated 7 December 2026): auto mechanic and body shop, phone (910) 299-2873, email jjautosolutions2020@gmail.com, "Our story" (tune-ups, engine/transmission repair, accident and total body repair, auto painting and refinishing), Neighborhood Favorite 2024, summary of neighbour recommendations.
-          - Google review excerpts: alternator on a 2005 Nissan Altima same day (Dec 2026), power steering hose and rotors (2026), side-view mirror (2023), trailer leaf springs and diamond plate (May 2026), pool table frame welding (May 2026), running boards (June 2025), body work (May 2026). Reviews name Juan as the mechanic (one writes Juan Perez, one writes John).
-          - Business directories confirm address and phone. A MapQuest entry at 1081 Fort Mill Hwy with another phone number was not confirmed and is not used.
-
-          ## Left to confirm with the owner
-          Prices and diagnostic fee (no price list published; every service says Call for quote), owner's legal name, phone and email (from Nextdoor and directories; Google's listing shows no phone), hours (Nextdoor differs slightly; Google's are used), holiday hours, warranty, loaner cars, towing, website or social pages.
-
           ## Stock photos (illustrations, not the shop's own)
-          Every photo is marked as a stock illustration in its alt text and footer. Free-licence stock photos from Pexels and Wikimedia Commons. The owner's own photos should replace them.
+          Every photo is marked as a stock illustration in its alt text and footer. They come from Pexels under the Pexels License (https://www.pexels.com/license/). The owner's own photos should replace them.
           MD
-          sed -i 's/Stock photos: Pexels (Pexels License)./Stock photos: Pexels and Wikimedia Commons (free licences)./' README.md
       - name: Commit generated files
         run: |
-          rm -rf tools/__pycache__ tools/test_handle.txt
           git config user.name "pally-bot"
           git config user.email "pally-bot@users.noreply.github.com"
           git add -A
           if git diff --cached --quiet; then echo "nothing changed"; exit 0; fi
-          git commit -m "Build JJ Auto Solutions site: pages, styles, brand files and stock photos"
+          git commit -m "Build JJ Auto Solutions site: slim pages, one minified CSS, <10KB JS, optimised photos"
           git push origin HEAD:main
