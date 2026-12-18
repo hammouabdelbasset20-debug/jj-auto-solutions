@@ -45,7 +45,6 @@ jobs:
           rm -rf build_css
       - name: Fill in missing photos
         run: |
-          rm -f assets/img/band-*.webp assets/img/brakes-*.webp assets/img/welding-*.webp assets/img/oil-*.webp assets/img/fluid-*.webp assets/img/under-*.webp assets/img/brakepad-*.webp
           python3 tools/photos.py
       - name: Patch stock photo notes
         run: |
