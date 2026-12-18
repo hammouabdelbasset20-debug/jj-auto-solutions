@@ -2,16 +2,16 @@
 """One-shot image slimming for JJ Auto Solutions.
 
 Reads the largest existing WebP for each photo, re-encodes the variants used
-by the pages at quality 62-64 (hero keeps 1440, everything else stops at 960,
-service thumbnails get a 320 wide copy) and deletes photos no page uses.
-A marker file assets/img/.v3 makes later builds a no-op.
+by the pages at quality 62/64 (hero keeps 1440, everything else stops at 960,
+service thumbnails get a 320 wide copy, gallery photos get 360) and deletes
+photos no page uses. A marker file assets/img/.v4 makes later builds a no-op.
 """
 import pathlib
 from PIL import Image
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 IMG = ROOT / 'assets' / 'img'
-MARKER = IMG / '.v3'
+MARKER = IMG / '.v4'
 
 JOBS = {
     'hero': ([480, 960, 1440], 1440),
@@ -27,11 +27,24 @@ JOBS = {
     'fluid': ([320, 480, 960], 960),
     'polish': ([480, 960], 960),
 }
-QUALITY = {320: 62, 480: 62, 960: 64, 1440: 64}
+QUALITY = {320: 62, 360: 62, 480: 62, 960: 64, 1440: 64}
+GALLERY = ['hero', 'engine', 'brakes', 'welding', 'oil', 'paint', 'polish', 'scanner', 'shop', 'stand']
 
 def main():
     if MARKER.exists():
         print('images already optimized')
+        return
+    if (IMG / '.v3').exists():
+        for role in GALLERY:
+            src = IMG / f'{role}-960.webp'
+            if not src.exists():
+                print('missing', src)
+                continue
+            im = Image.open(src).convert('RGB')
+            w = 360; h = max(1, round(w * im.height / im.width))
+            im.resize((w, h), Image.LANCZOS).save(IMG / f'{role}-360.webp', 'WEBP', quality=62, method=6)
+        MARKER.write_text('v4 360 gallery copies\n', encoding='utf-8')
+        print('360 gallery images written')
         return
     masters = {}
     for role, (targets, src_w) in JOBS.items():
@@ -63,7 +76,7 @@ def main():
             r.save(p, 'WEBP', quality=QUALITY.get(w, 64), method=6)
             total += p.stat().st_size
             print(p.name, p.stat().st_size, r.size)
-    MARKER.write_text('v3 quality 62/64\n', encoding='utf-8')
+    MARKER.write_text('v4 quality 62/64\n', encoding='utf-8')
     print('total image bytes', total)
 
 if __name__ == '__main__':
