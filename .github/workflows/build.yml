@@ -35,7 +35,7 @@ jobs:
             curl -fsSL "https://raw.githubusercontent.com/hammouabdelbasset20-debug/yummm-donut/main/assets/$f.css" -o "build_css/$f.css"
           done
           curl -fsSL "https://raw.githubusercontent.com/hammouabdelbasset20-debug/yummm-donut/main/assets/site.js" -o build_css/site.js
-      - name: Build styles, pages, brand files and photos
+      - name: Build styles, pages and brand files
         run: |
           python3 tools/theme.py build_css assets
           python3 tools/site_build.py
@@ -45,6 +45,7 @@ jobs:
           rm -rf build_css
       - name: Fill in missing photos
         run: |
+          rm -f assets/img/band-*.webp assets/img/brakes-*.webp assets/img/welding-*.webp assets/img/oil-*.webp assets/img/fluid-*.webp assets/img/under-*.webp assets/img/brakepad-*.webp
           python3 tools/photos.py
       - name: Patch stock photo notes
         run: |
