@@ -19,18 +19,16 @@ def bing_urls(query):
     for endpoint in (
         f"https://www.bing.com/images/async?q={q}&first=0&count=35&mkt=en-US&adlt=off",
         f"https://www.bing.com/images/search?q={q}&form=HDRSC2&first=1",
-        f"https://www.bing.com/images/async?q={q}&first=36&count=35&mkt=en-US&adlt=off",
     ):
         try:
-            html = fetch(endpoint, 30).decode("utf-8", "ignore")
+            html = fetch(endpoint, 25).decode("utf-8", "ignore")
         except Exception as e:
-            print("bing err", e); time.sleep(2); continue
+            print("bing err", e); time.sleep(1); continue
         for m in re.finditer(r'murl(?:&quot;|\\"|")\s*:\s*(?:&quot;|\\"|")(https?:[^"&]+)', html):
             u = m.group(1).replace("\\/", "/").replace("&amp;", "&")
             if any(d in u for d in ("images.pexels.com", "images.unsplash.com", "plus.unsplash.com")) and u not in urls:
                 urls.append(u)
         if urls: break
-        time.sleep(2)
     return urls
 
 def crop_ratio(im, ratio, focus=(0.5, 0.5)):
@@ -66,22 +64,23 @@ def save(im_cropped, name):
     return done
 
 ROLES = [
- ("hero", 1.0, (0.42, 0.5), ["auto repair garage car lift", "car repair shop interior lifts", "mechanic garage workshop car"]),
- ("band", 1.0, (0.45, 0.5), ["classic red car hood open workshop", "classic car mechanic engine", "red vintage car garage"]),
- ("engine", 4/3, (0.5, 0.5), ["mechanic hands car engine bay", "car engine repair mechanic", "mechanic working under hood"]),
- ("brakes", 4/3, (0.5, 0.5), ["brake disc caliper car wheel", "brake repair mechanic pads", "mechanic replacing brake rotor"]),
- ("welding", 4/3, (0.45, 0.5), ["welder sparks welding metal", "welding workshop sparks helmet", "metal fabrication welding sparks"]),
- ("oil", 4/3, (0.5, 0.5), ["pouring oil car engine", "oil change mechanic car", "motor oil engine pour"]),
- ("paint", 4/5, (0.5, 0.45), ["car spray paint booth worker", "car painting body shop", "auto body paint spraying"]),
- ("polish", 4/3, (0.55, 0.45), ["polishing car body panel", "car detailing polish machine", "buffing car paint"]),
- ("scanner", 4/3, (0.55, 0.5), ["car diagnostic scanner tool", "obd scanner car mechanic", "diagnostic computer car repair"]),
- ("shop", 4/3, (0.55, 0.5), ["auto repair shop bay night", "mechanic garage interior", "car service garage tools"]),
- ("stand", 4/3, (0.55, 0.5), ["engine stand mechanic garage", "mechanic working engine workshop", "car engine repair shop"]),
- ("fluid", 4/3, (0.5, 0.5), ["pouring antifreeze coolant car radiator", "refilling car fluid hood", "radiator coolant car service"]),
- ("under", 4/5, (0.5, 0.5), ["mechanic working under car lift", "undercarriage car repair", "mechanic under vehicle hoist"]),
- ("brakepad", 4/3, (0.5, 0.5), ["brake rotor close up car", "brake disc hub wheel", "new brake rotor installation"]),
- ("bw", 4/3, (0.45, 0.45), ["mechanic checking car engine black and white", "mechanic engine hood open", "car mechanic inspecting engine"]),
+ ("hero", 1.0, (0.42, 0.5), ["auto repair garage", "car repair shop", "mechanic garage"]),
+ ("band", 1.0, (0.45, 0.5), ["classic car garage", "red classic car", "classic car mechanic"]),
+ ("engine", 4/3, (0.5, 0.5), ["car engine repair", "mechanic engine", "car engine"]),
+ ("brakes", 4/3, (0.5, 0.5), ["brake repair", "brake disc", "car brakes"]),
+ ("welding", 4/3, (0.45, 0.5), ["welding sparks", "welder", "welding workshop"]),
+ ("oil", 4/3, (0.5, 0.5), ["car oil", "oil change", "motor oil"]),
+ ("paint", 4/5, (0.5, 0.45), ["car painting", "spray paint car", "car paint booth"]),
+ ("polish", 4/3, (0.55, 0.45), ["car polishing", "car detailing", "buffing car"]),
+ ("scanner", 4/3, (0.55, 0.5), ["car diagnostic", "car scanner", "obd scanner"]),
+ ("shop", 4/3, (0.55, 0.5), ["auto repair shop", "mechanic garage", "car workshop"]),
+ ("stand", 4/3, (0.55, 0.5), ["car engine repair", "mechanic engine", "engine repair"]),
+ ("fluid", 4/3, (0.5, 0.5), ["car coolant", "antifreeze car", "radiator car"]),
+ ("under", 4/5, (0.5, 0.5), ["mechanic car lift", "mechanic under car", "car service lift"]),
+ ("brakepad", 4/3, (0.5, 0.5), ["brake rotor", "brake disc", "brake pads"]),
+ ("bw", 4/3, (0.45, 0.45), ["car mechanic", "mechanic engine", "engine repair"]),
 ]
+FALLBACK = ["car repair", "auto mechanic", "car service", "mechanic"]
 
 def main():
     IMG.mkdir(parents=True, exist_ok=True)
@@ -98,8 +97,15 @@ def main():
             found = bing_urls(q)
             print("query", name, q, "->", len(found))
             pool += found
-            if len(pool) >= 8: break
-            time.sleep(1.5)
+            if len(pool) >= 6: break
+            time.sleep(1)
+        if len(pool) < 3:
+            for q in FALLBACK:
+                found = bing_urls(q)
+                print("fallback", name, q, "->", len(found))
+                pool += found
+                if len(pool) >= 8: break
+                time.sleep(1)
         saved = False
         for url in pool:
             if url in used: continue
