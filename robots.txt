@@ -1,1 +1,3 @@
-[[file:jj-auto-solutions/robots.txt]]
+User-agent: *
+Allow: /
+Sitemap: https://hammouabdelbasset20-debug.github.io/jj-auto-solutions/sitemap.xml
