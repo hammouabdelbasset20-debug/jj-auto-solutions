@@ -12,9 +12,9 @@ Published with GitHub Pages: https://hammouabdelbasset20-debug.github.io/jj-auto
 - contact.html - phone, email, address, hours with live open/closed in America/New_York time, map link, accessibility, FAQ.
 
 ## Files
-- One stylesheet in every page head: assets/app.min.css (69.6 KB raw, 16.5 KB gzip), built by tools/squash.py from the pruned stylesheet. No old split stylesheets are linked.
-- assets/site.js - 9.8 KB raw, deferred. No external fonts, libraries, CDNs or trackers.
-- Photos in assets/img/, WebP at quality 62/64: 480/960 (hero also 1440, service thumbnails also 320); only the photos the pages use. Lazy loaded below the fold; hero preloaded with fetchpriority high.
+- One stylesheet in every page head: assets/app.min.css (about 70 KB raw, about 16 KB gzip), built by tools/squash.py from the pruned base styles.
+- assets/site.js - under 10 KB raw, deferred. No external fonts, libraries, CDNs or trackers.
+- Photos in assets/img/, WebP at quality 62/64: 360/480/960 (hero also 1440; service thumbnails also 320), only the photos the pages use. Lazy loaded below the fold; hero preloaded with fetchpriority high.
 - assets/logo.svg and logo-mark.svg, favicons, apple-touch-icon, og.jpg 1200x630.
 - robots.txt, sitemap.xml, .nojekyll.
 
